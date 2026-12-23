@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多人分帳工具 SplitEase</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5d6b7e;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #dbe2ec;
+      --success: #0f766e;
+      --success-bg: #ccfbf1;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger: #b91c1c;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea, button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    button.secondary:hover { background: #f1f5f9; }
+    button.danger { background: #fff; color: var(--danger); border-color: #fecaca; }
+    button.danger:hover { background: #fef2f2; }
+    button.small { padding: 5px 9px; font-size: 0.85rem; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eef2ff;
+      color: #1e3a8a;
+      border: 1px solid #c7d2fe;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .notice {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.84rem; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .settled-item {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .settled-badge {
+      background: var(--success-bg);
+      color: var(--success);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .split-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      margin-top: 8px;
+    }
+    .check-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .check-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--text); cursor: pointer; }
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 640px) {
+      th, td { padding: 8px 6px; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>多人分帳工具</h1>
+        <div class="muted">純前端單檔版 · localStorage 自動儲存 · 含分類篩選與最大餘數尾差分配</div>
+      </div>
+      <div class="row">
+        <button class="secondary small" id="btnExportJson">匯出 JSON</button>
+        <label class="secondary small" style="margin:0;cursor:pointer;font-weight:600;">
+          匯入 JSON
+          <input type="file" id="inputImportJson" accept="application/json" style="display:none;" />
+        </label>
+      </div>
+    </header>
+
+    <!-- 1. 群組與成員管理 -->
+    <section class="card">
+      <h2>1. 群組與成員管理</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <div>
+          <label for="groupSelect">目前群組</label>
+          <select id="groupSelect"></select>
+        </div>
+        <div>
+          <label for="groupNameInput">群組名稱</label>
+          <input id="groupNameInput" type="text" placeholder="例如：東京五日遊" />
+        </div>
+        <div class="row" style="align-self:flex-end;">
+          <button class="secondary small" id="btnRenameGroup">改名</button>
+          <button class="small" id="btnCreateGroup">新增群組</button>
+          <button class="danger small" id="btnDeleteGroup">刪除群組</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <div>
+          <label for="memberNameInput">新增成員</label>
+          <input id="memberNameInput" type="text" placeholder="輸入成員姓名" />
+        </div>
+        <button class="small" style="align-self:flex-end;" id="btnAddMember">加入成員</button>
+      </div>
+      <div class="row" id="memberChips"></div>
+    </section>
+
+    <!-- 2. 幣別、匯率與取整設定 -->
+    <section class="card">
+      <h2>2. 幣別、匯率與基準幣別取整設定</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <div>
+          <label for="baseCurrencySelect">基準幣別</label>
+          <select id="baseCurrencySelect"></select>
+        </div>
+        <div>
+          <label for="decimalsSelect">基準幣別顯示/結算精度</label>
+          <select id="decimalsSelect">
+            <option value="0">取整數（0 位小數）</option>
+            <option value="1">1 位小數</option>
+            <option value="2">2 位小數</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" id="fxRateInputs"></div>
+      <div class="notice" id="roundingRuleNote"></div>
+    </section>
+
+    <!-- 3. 消費明細新增/編輯 -->
+    <section class="card">
+      <h2 id="expenseFormTitle">3. 新增消費明細</h2>
+      <form id="expenseForm">
+        <div class="grid-filters" style="margin-bottom:10px;">
+          <div>
+            <label for="expTitle">項目名稱</label>
+            <input id="expTitle" type="text" required placeholder="例如：敘敘苑燒肉" />
+          </div>
+          <div>
+            <label for="expDate">消費日期</label>
+            <input id="expDate" type="date" required />
+          </div>
+          <div>
+            <label for="expCategory">分類標籤</label>
+            <input id="expCategory" list="categorySuggestions" type="text" value="餐飲" required />
+            <datalist id="categorySuggestions">
+              <option value="餐飲"></option>
+              <option value="交通"></option>
+              <option value="住宿"></option>
+              <option value="門票/娛樂"></option>
+              <option value="購物"></option>
+              <option value="其他"></option>
+            </datalist>
+          </div>
+          <div>
+            <label for="expCurrency">交易幣別</label>
+            <select id="expCurrency"></select>
+          </div>
+          <div>
+            <label for="expAmount">金額</label>
+            <input id="expAmount" type="number" step="any" min="0.01" required placeholder="0" />
+          </div>
+        </div>
+
+        <div class="split-box">
+          <label>墊付人（可單選或多選；勾選多人時請填各別墊付金額，留空則均分）</label>
+          <div class="check-grid" id="payerChecks"></div>
+          <div class="row" id="payerCustomInputs" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="split-box">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+            <label style="margin:0;">分攤方式</label>
+            <select id="splitMode">
+              <option value="equal_all">全體均分</option>
+              <option value="equal_selected">勾選成員均分</option>
+              <option value="exact">指定金額分攤</option>
+            </select>
+          </div>
+          <div class="check-grid" id="splitMemberChecks"></div>
+          <div class="row" id="splitExactInputs" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <button type="submit" id="btnSaveExpense">儲存明細</button>
+          <button type="button" class="secondary" id="btnCancelEdit" style="display:none;">取消編輯</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 4. 消費明細列表與篩選器 -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h2 style="margin:0;">4. 消費明細與篩選</h2>
+        <div class="muted" id="filteredSummary"></div>
+      </div>
+
+      <div class="grid-filters" style="margin-bottom:12px;">
+        <div>
+          <label for="filterKeyword">關鍵字</label>
+          <input id="filterKeyword" type="text" placeholder="搜尋項目或墊付人" />
+        </div>
+        <div>
+          <label for="filterCategory">分類篩選</label>
+          <select id="filterCategory"><option value="">全部分類</option></select>
+        </div>
+        <div>
+          <label for="filterMember">成員篩選（墊付/分攤）</label>
+          <select id="filterMember"><option value="">全部成員</option></select>
+        </div>
+        <div>
+          <label for="filterDateFrom">開始日期</label>
+          <input id="filterDateFrom" type="date" />
+        </div>
+        <div>
+          <label for="filterDateTo">結束日期</label>
+          <input id="filterDateTo" type="date" />
+        </div>
+        <div style="align-self:flex-end;">
+          <button type="button" class="secondary small" id="btnResetFilters" style="width:100%;">清除篩選</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>項目 / 分類</th>
+              <th>原始金額</th>
+              <th class="num">基準幣別</th>
+              <th>墊付人</th>
+              <th>分攤方式</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="expenseTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. 最少轉帳結算與已結清標記 -->
+    <section class="grid-2">
+      <div class="card">
+        <h2>5. 最少轉帳結算（Min-Cash-Flow）</h2>
+        <div id="balanceTableWrap" style="overflow-x:auto;margin-bottom:12px;"></div>
+        <div id="transferList"></div>
+        <div class="notice" id="remainderExplainBox"></div>
+      </div>
+
+      <div class="card">
+        <h2>6. LINE 結算文字與文字還原</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <button class="small" id="btnCopyLine">一鍵複製 LINE 文字</button>
+          <button class="secondary small" id="btnRestoreFromText">從文字還原明細</button>
+        </div>
+        <textarea id="lineOutput" rows="13" style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.84rem;"></textarea>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'splitease_v2_data';
+    const CURRENCIES = ['TWD', 'HKD', 'JPY', 'KRW', 'USD', 'EUR'];
+    const DEFAULT_RATES_TO_TWD = { TWD: 1, HKD: 4.1, JPY: 0.21, KRW: 0.023, USD: 32.5, EUR: 35.2 };
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const uid = () => 'id_' + Math.random().toString(36).slice(2, 10);
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function createDefaultGroup(name = '預設群組') {
+      return {
+        id: uid(),
+        name,
+        members: [
+          { id: uid(), name: 'Alice' },
+          { id: uid(), name: 'Bob' },
+          { id: uid(), name: 'Charlie' }
+        ],
+        baseCurrency: 'TWD',
+        decimals: 0,
+        ratesToTWD: { ...DEFAULT_RATES_TO_TWD },
+        expenses: [],
+        settledTransfers: [] // { id, fromId, toId, amount }
+      };
+    }
+
+    function migrateState(raw) {
+      if (!raw || !Array.isArray(raw.groups) || raw.groups.length === 0) {
+        const g = createDefaultGroup();
+        return { activeGroupId: g.id, groups: [g] };
+      }
+      const groups = raw.groups.map(g => ({
+        id: g.id || uid(),
+        name: g.name || '未命名群組',
+        members: Array.isArray(g.members) && g.members.length ? g.members : [{ id: uid(), name: '成員1' }],
+        baseCurrency: CURRENCIES.includes(g.baseCurrency) ? g.baseCurrency : 'TWD',
+        decimals: [0, 1, 2].includes(Number(g.decimals)) ? Number(g.decimals) : (g.baseCurrency === 'TWD' || g.baseCurrency === 'JPY' || g.baseCurrency === 'KRW' ? 0 : 2),
+        ratesToTWD: { ...DEFAULT_RATES_TO_TWD, ...(g.ratesToTWD || {}) },
+        expenses: (g.expenses || []).map(e => ({
+          id: e.id || uid(),
+          title: e.title || '未命名消費',
+          date: e.date || todayStr(),
+          category: e.category || '其他',
+          currency: CURRENCIES.includes(e.currency) ? e.currency : (g.baseCurrency || 'TWD'),
+          amount: Number(e.amount) || 0,
+          payers: Array.isArray(e.payers) ? e.payers : [],
+          splitMode: e.splitMode || 'equal_all',
+          splitMemberIds: Array.isArray(e.splitMemberIds) ? e.splitMemberIds : [],
+          exactSplits: e.exactSplits || {}
+        })),
+        settledTransfers: Array.isArray(g.settledTransfers) ? g.settledTransfers : []
+      }));
+      const activeGroupId = groups.some(g => g.id === raw.activeGroupId) ? raw.activeGroupId : groups[0].id;
+      return { activeGroupId, groups };
+    }
+
+    let state = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        return migrateState(saved);
+      } catch {
+        const g = createDefaultGroup();
+        return { activeGroupId: g.id, groups: [g] };
+      }
+    })();
+
+    let editingExpenseId = null;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getActiveGroup() {
+      return state.groups.find(g => g.id === state.activeGroupId) || state.groups[0];
+    }
+
+    function getMemberName(group, id) {
+      return group.members.find(m => m.id === id)?.name || '已移除成員';
+    }
+
+    // 匯率轉換為基準幣別（未取整）
+    function convertToBaseRaw(group, amount, currency) {
+      const rateFrom = Number(group.ratesToTWD[currency]) || 1;
+      const rateBase = Number(group.ratesToTWD[group.baseCurrency]) || 1;
+      return (Number(amount) * rateFrom) / rateBase;
+    }
+
+    // 最大餘數法（Largest Remainder Method）分配整數/指定小數位數
+    function allocateByWeights(total, weightsMap, decimals) {
+      const factor = Math.pow(10, decimals);
+      const ids = Object.keys(weightsMap);
+      if (ids.length === 0) return {};
+      const sumW = ids.reduce((s, id) => s + Math.max(0, Number(weightsMap[id]) || 0), 0);
+      const targetUnits = Math.round(total * factor);
+
+      if (sumW <= 0) {
+        const equalW = 1;
+        return allocateByWeights(total, Object.fromEntries(ids.map(id => [id, equalW])), decimals);
+      }
+
+      const items = ids.map(id => {
+        const exactUnits = (targetUnits * (Math.max(0, Number(weightsMap[id]) || 0))) / sumW;
+        const floorUnits = Math.floor(exactUnits);
+        return { id, floorUnits, rem: exactUnits - floorUnits };
+      });
+
+      let diffUnits = targetUnits - items.reduce((s, it) => s + it.floorUnits, 0);
+      items.sort((a, b) => b.rem - a.rem);
+      for (let i = 0; i < diffUnits; i++) {
+        items[i % items.length].floorUnits += 1;
+      }
+
+      const result = {};
+      for (const it of items) {
+        result[it.id] = it.floorUnits / factor;
+      }
+      return { allocations: result, remainderUnitsAdjusted: diffUnits };
+    }
+
+    function formatMoney(group, val) {
+      const d = group.decimals;
+      const num = Number(val) || 0;
+      return `${group.baseCurrency} ${num.toLocaleString('zh-Hant', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+    }
+
+    // 計算單筆消費在基準幣別下的墊付與分攤（含尾差資訊）
+    function computeExpenseBreakdown(group, exp) {
+      const baseTotal = convertToBaseRaw(group, exp.amount, exp.currency);
+      const d = group.decimals;
+
+      // 墊付分配
+      let payerWeights = {};
+      const hasCustomPayerAmounts = exp.payers.some(p => p.amount !== '' && p.amount !== null && p.amount !== undefined);
+      if (hasCustomPayerAmounts) {
+        exp.payers.forEach(p => { payerWeights[p.memberId] = Number(p.amount) || 0; });
+      } else {
+        const ids = exp.payers.length ? exp.payers.map(p => p.memberId) : group.members.map(m => m.id);
+        ids.forEach(id => { payerWeights[id] = 1; });
+      }
+      const paidRes = allocateByWeights(baseTotal, payerWeights, d);
+
+      // 分攤分配
+      let shareWeights = {};
+      if (exp.splitMode === 'exact') {
+        const ids = group.members.map(m => m.id);
+        ids.forEach(id => { shareWeights[id] = Number(exp.exactSplits?.[id]) || 0; });
+      } else if (exp.splitMode === 'equal_selected') {
+        const ids = (exp.splitMemberIds && exp.splitMemberIds.length) ? exp.splitMemberIds : group.members.map(m => m.id);
+        ids.forEach(id => { shareWeights[id] = 1; });
+      } else {
+        group.members.forEach(m => { shareWeights[m.id] = 1; });
+      }
+      const shareRes = allocateByWeights(baseTotal, shareWeights, d);
+
+      return {
+        baseTotal,
+        paidAlloc: paidRes.allocations,
+        shareAlloc: shareRes.allocations,
+        payerRemAdj: paidRes.remainderUnitsAdjusted,
+        shareRemAdj: shareRes.remainderUnitsAdjusted
+      };
+    }
+
+    function computeSettlement(group) {
+      const d = group.decimals;
+      const factor = Math.pow(10, d);
+      const net = {};
+      group.members.forEach(m => { net[m.id] = 0; });
+
+      let totalRemEvents = 0;
+      for (const exp of group.expenses) {
+        const br = computeExpenseBreakdown(group, exp);
+        if (br.payerRemAdj > 0 || br.shareRemAdj > 0) totalRemEvents += 1;
+        group.members.forEach(m => {
+          net[m.id] += (br.paidAlloc[m.id] || 0) - (br.shareAlloc[m.id] || 0);
+        });
+      }
+
+      // 扣除已結清標記（同步扣掉淨額）
+      for (const s of group.settledTransfers) {
+        const amt = Number(s.amount) || 0;
+        if (net[s.fromId] !== undefined) net[s.fromId] += amt;
+        if (net[s.toId] !== undefined) net[s.toId] -= amt;
+      }
+
+      // 轉為單位整數進行 Min-Cash-Flow
+      const debtors = [];
+      const creditors = [];
+      for (const m of group.members) {
+        const units = Math.round((net[m.id] || 0) * factor);
+        if (units < 0) debtors.push({ id: m.id, units: -units });
+        else if (units > 0) creditors.push({ id: m.id, units });
+      }
+
+      const transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const amtUnits = Math.min(debtors[i].units, creditors[j].units);
+        if (amtUnits > 0) {
+          transfers.push({
+            fromId: debtors[i].id,
+            toId: creditors[j].id,
+            amount: amtUnits / factor
+          });
+        }
+        debtors[i].units -= amtUnits;
+        creditors[j].units -= amtUnits;
+        if (debtors[i].units === 0) i++;
+        if (creditors[j].units === 0) j++;
+      }
+
+      return { net, transfers, totalRemEvents };
+    }
+
+    function renderAll() {
+      const group = getActiveGroup();
+      saveState();
+
+      // 群組選單
+      const groupSelect = document.getElementById('groupSelect');
+      groupSelect.innerHTML = state.groups.map(g => `<option value="${g.id}" ${g.id === group.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('');
+      document.getElementById('groupNameInput').value = group.name;
+
+      // 成員 chips
+      document.getElementById('memberChips').innerHTML = group.members.map(m => `
+        <span class="chip">
+          ${escapeHtml(m.name)}
+          <button type="button" class="secondary small" style="padding:1px 6px;font-size:0.75rem;" onclick="renameMember('${m.id}')">改名</button>
+          <button type="button" class="danger small" style="padding:1px 6px;font-size:0.75rem;" onclick="removeMember('${m.id}')">×</button>
+        </span>
+      `).join('');
+
+      // 幣別與精度
+      const baseSel = document.getElementById('baseCurrencySelect');
+      baseSel.innerHTML = CURRENCIES.map(c => `<option value="${c}" ${c === group.baseCurrency ? 'selected' : ''}>${c}</option>`).join('');
+      document.getElementById('decimalsSelect').value = String(group.decimals);
+
+      const expCur = document.getElementById('expCurrency');
+      const prevExpCur = expCur.value || group.baseCurrency;
+      expCur.innerHTML = CURRENCIES.map(c => `<option value="${c}" ${c === prevExpCur ? 'selected' : ''}>${c}</option>`).join('');
+
+      document.getElementById('fxRateInputs').innerHTML = CURRENCIES.map(c => `
+        <div>
+          <label>1 ${c} = ? TWD</label>
+          <input type="number" step="any" min="0.000001" style="width:110px;" value="${group.ratesToTWD[c] ?? 1}" onchange="updateRate('${c}', this.value)" />
+        </div>
+      `).join('');
+
+      const unitLabel = group.decimals === 0 ? '1 元（整數）' : `${Math.pow(10, -group.decimals)} ${group.baseCurrency}`;
+      document.getElementById('roundingRuleNote').innerHTML =
+        `<strong>取整與尾差規則：</strong>目前基準幣別為 <strong>${group.baseCurrency}</strong>、精度 <strong>${group.decimals} 位小數</strong>（最小單位 ${unitLabel}）。` +
+        `每筆消費換算後先向下取最小單位，再將剩餘尾差依小數餘數由大到小分配給各成員（最大餘數法），確保單筆分攤總和無損耗。`;
+
+      renderFormMemberControls(group);
+      renderFilterOptions(group);
+      renderExpenseTable(group);
+      renderSettlementAndLine(group);
+    }
+
+    function renderFormMemberControls(group) {
+      const payerChecks = document.getElementById('payerChecks');
+      const currentPayerIds = Array.from(payerChecks.querySelectorAll('input:checked')).map(i => i.value);
+      const defaultPayers = currentPayerIds.length ? currentPayerIds : (group.members[0] ? [group.members[0].id] : []);
+
+      payerChecks.innerHTML = group.members.map(m => `
+        <label class="check-label">
+          <input type="checkbox" class="payer-cb" value="${m.id}" ${defaultPayers.includes(m.id) ? 'checked' : ''} onchange="renderPayerCustomInputs()" />
+          ${escapeHtml(m.name)}
+        </label>
+      `).join('');
+      renderPayerCustomInputs();
+
+      const mode = document.getElementById('splitMode').value;
+      const splitChecks = document.getElementById('splitMemberChecks');
+      if (mode === 'equal_all') {
+        splitChecks.innerHTML = '<span class="muted">全體成員均分</span>';
+        document.getElementById('splitExactInputs').innerHTML = '';
+      } else if (mode === 'equal_selected') {
+        splitChecks.innerHTML = group.members.map(m => `
+          <label class="check-label">
+            <input type="checkbox" class="split-cb" value="${m.id}" checked />
+            ${escapeHtml(m.name)}
+          </label>
+        `).join('');
+        document.getElementById('splitExactInputs').innerHTML = '';
+      } else {
+        splitChecks.innerHTML = '';
+        document.getElementById('splitExactInputs').innerHTML = group.members.map(m => `
+          <div>
+            <label>${escapeHtml(m.name)} 金額</label>
+            <input type="number" step="any" min="0" class="exact-input" data-mid="${m.id}" style="width:115px;" placeholder="0" />
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderPayerCustomInputs() {
+      const group = getActiveGroup();
+      const checked = Array.from(document.querySelectorAll('.payer-cb:checked')).map(i => i.value);
+      const wrap = document.getElementById('payerCustomInputs');
+      if (checked.length <= 1) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = checked.map(mid => `
+        <div>
+          <label>${escapeHtml(getMemberName(group, mid))} 墊付（留空均分）</label>
+          <input type="number" step="any" min="0" class="payer-amt" data-mid="${mid}" style="width:130px;" placeholder="自動" />
+        </div>
+      `).join('');
+    }
+
+    function renderFilterOptions(group) {
+      const catSel = document.getElementById('filterCategory');
+      const curCat = catSel.value;
+      const cats = Array.from(new Set(group.expenses.map(e => e.category).filter(Boolean)));
+      catSel.innerHTML = '<option value="">全部分類</option>' + cats.map(c => `<option value="${escapeHtml(c)}" ${c === curCat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+
+      const memSel = document.getElementById('filterMember');
+      const curMem = memSel.value;
+      memSel.innerHTML = '<option value="">全部成員</option>' + group.members.map(m => `<option value="${m.id}" ${m.id === curMem ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
+    }
+
+    function getFilteredExpenses(group) {
+      const kw = document.getElementById('filterKeyword').value.trim().toLowerCase();
+      const cat = document.getElementById('filterCategory').value;
+      const mem = document.getElementById('filterMember').value;
+      const from = document.getElementById('filterDateFrom').value;
+      const to = document.getElementById('filterDateTo').value;
+
+      return group.expenses.filter(e => {
+        if (cat && e.category !== cat) return false;
+        if (from && e.date < from) return false;
+        if (to && e.date > to) return false;
+        if (mem) {
+          const inPayers = e.payers.some(p => p.memberId === mem);
+          const inSplit = e.splitMode === 'equal_all'
+            ? true
+            : e.splitMode === 'equal_selected'
+              ? (e.splitMemberIds || []).includes(mem)
+              : (Number(e.exactSplits?.[mem]) || 0) > 0;
+          if (!inPayers && !inSplit) return false;
+        }
+        if (kw) {
+          const payerText = e.payers.map(p => getMemberName(group, p.memberId)).join(',');
+          const hay = `${e.title} ${e.category} ${payerText}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderExpenseTable(group) {
+      const list = getFilteredExpenses(group).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const tbody = document.getElementById('expenseTableBody');
+
+      let totalBase = 0;
+      tbody.innerHTML = list.length ? list.map(e => {
+        const br = computeExpenseBreakdown(group, e);
+        totalBase += br.baseTotal;
+        const payerLabel = e.payers.map(p => {
+          const name = getMemberName(group, p.memberId);
+          return p.amount !== '' && p.amount != null ? `${name}(${p.amount})` : name;
+        }).join('、');
+        const splitLabel = e.splitMode === 'equal_all' ? '全體均分' : e.splitMode === 'equal_selected' ? '勾選均分' : '指定金額';
+        return `
+          <tr>
+            <td>${escapeHtml(e.date || '')}</td>
+            <td><strong>${escapeHtml(e.title)}</strong><br><span class="tag">${escapeHtml(e.category || '其他')}</span></td>
+            <td>${e.currency} ${Number(e.amount).toLocaleString()}</td>
+            <td class="num">${formatMoney(group, br.baseTotal)}</td>
+            <td>${escapeHtml(payerLabel)}</td>
+            <td>${splitLabel}</td>
+            <td>
+              <button type="button" class="secondary small" onclick="startEditExpense('${e.id}')">編輯</button>
+              <button type="button" class="danger small" onclick="deleteExpense('${e.id}')">刪除</button>
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="7" class="muted" style="text-align:center;">尚無符合篩選條件的消費明細</td></tr>`;
+
+      document.getElementById('filteredSummary').textContent =
+        `顯示 ${list.length} / ${group.expenses.length} 筆 · 小計 ${formatMoney(group, totalBase)}`;
+    }
+
+    function renderSettlementAndLine(group) {
+      const { net, transfers, totalRemEvents } = computeSettlement(group);
+
+      // 淨額表
+      document.getElementById('balanceTableWrap').innerHTML = `
+        <table>
+          <thead><tr><th>成員</th><th class="num">目前淨額（已扣已結清）</th></tr></thead>
+          <tbody>
+            ${group.members.map(m => {
+              const v = net[m.id] || 0;
+              const cls = v > 0.0001 ? 'style="color:var(--success);font-weight:700;"' : v < -0.0001 ? 'style="color:var(--danger);font-weight:700;"' : '';
+              return `<tr><td>${escapeHtml(m.name)}</td><td class="num" ${cls}>${v >= 0 ? '+' : ''}${formatMoney(group, v)}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+
+      // 待轉帳與已結清
+      const settledIds = new Set(group.settledTransfers.map(s => s.id));
+      const pendingHtml = transfers.length
+        ? transfers.map((t, idx) => `
+          <div class="settled-item">
+            <div><strong>${escapeHtml(getMemberName(group, t.fromId))}</strong> → <strong>${escapeHtml(getMemberName(group, t.toId))}</strong>：${formatMoney(group, t.amount)}</div>
+            <button type="button" class="small" onclick="markSettled('${t.fromId}', '${t.toId}', ${t.amount})">標記已結清</button>
+          </div>
+        `).join('')
+        : '<div class="muted">目前沒有待轉帳項目。</div>';
+
+      const settledHtml = group.settledTransfers.length
+        ? `<div style="margin-top:12px;"><div class="muted" style="margin-bottom:6px;">已結清紀錄</div>` + group.settledTransfers.map(s => `
+          <div class="settled-item">
+            <div><span class="settled-badge">已結清</span> <strong>${escapeHtml(getMemberName(group, s.fromId))}</strong> → <strong>${escapeHtml(getMemberName(group, s.toId))}</strong>：${formatMoney(group, s.amount)}</div>
+            <button type="button" class="secondary small" onclick="unmarkSettled('${s.id}')">撤銷</button>
+          </div>
+        `).join('') + '</div>'
+        : '';
+
+      document.getElementById('transferList').innerHTML = pendingHtml + settledHtml;
+
+      document.getElementById('remainderExplainBox').innerHTML =
+        `<strong>尾差分配說明：</strong>共 ${group.expenses.length} 筆消費中有 ${totalRemEvents} 筆觸發最大餘數尾差調整。` +
+        `若成員對整數尾差有疑慮，可切換為 1 或 2 位小數重新檢視。`;
+
+      // LINE 結算文字
+      const lines = [
+        `【${group.name} 分帳結算】`,
+        `基準幣別：${group.baseCurrency}（精度 ${group.decimals} 位小數）`,
+        `消費筆數：${group.expenses.length} 筆`,
+        '',
+        '■ 待轉帳明細：',
+        ...(transfers.length ? transfers.map(t => `- ${getMemberName(group, t.fromId)} → ${getMemberName(group, t.toId)}：${formatMoney(group, t.amount)}`) : ['- 無']),
+        '',
+        '■ 尾差說明：採最大餘數法分配至基準幣別最小單位，總額守恆。'
+      ];
+      if (group.settledTransfers.length) {
+        lines.push('', '■ 已結清：');
+        group.settledTransfers.forEach(s => {
+          lines.push(`- ${getMemberName(group, s.fromId)} → ${getMemberName(group, s.toId)}：${formatMoney(group, s.amount)}`);
+        });
+      }
+      document.getElementById('lineOutput').value = lines.join('\n');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // 群組與成員操作
+    document.getElementById('groupSelect').addEventListener('change', e => {
+      state.activeGroupId = e.target.value;
+      editingExpenseId = null;
+      renderAll();
+    });
+    document.getElementById('btnCreateGroup').addEventListener('click', () => {
+      const name = document.getElementById('groupNameInput').value.trim() || `新群組 ${state.groups.length + 1}`;
+      const g = createDefaultGroup(name);
+      state.groups.push(g);
+      state.activeGroupId = g.id;
+      renderAll();
+      showToast('已建立群組');
+    });
+    document.getElementById('btnRenameGroup').addEventListener('click', () => {
+      const g = getActiveGroup();
+      const name = document.getElementById('groupNameInput').value.trim();
+      if (!name) return;
+      g.name = name;
+      renderAll();
+      showToast('已更新群組名稱');
+    });
+    document.getElementById('btnDeleteGroup').addEventListener('click', () => {
+      if (state.groups.length <= 1) return showToast('至少需保留一個群組');
+      state.groups = state.groups.filter(g => g.id !== state.activeGroupId);
+      state.activeGroupId = state.groups[0].id;
+      renderAll();
+      showToast('已刪除群組');
+    });
+    document.getElementById('btnAddMember').addEventListener('click', () => {
+      const input = document.getElementById('memberNameInput');
+      const name = input.value.trim();
+      if (!name) return;
+      getActiveGroup().members.push({ id: uid(), name });
+      input.value = '';
+      renderAll();
+    });
+    window.renameMember = function (mid) {
+      const g = getActiveGroup();
+      const m = g.members.find(x => x.id === mid);
+      if (!m) return;
+      const next = prompt('輸入新名稱', m.name);
+      if (next && next.trim()) { m.name = next.trim(); renderAll(); }
+    };
+    window.removeMember = function (mid) {
+      const g = getActiveGroup();
+      if (g.members.length <= 1) return showToast('至少需保留一位成員');
+      g.members = g.members.filter(x => x.id !== mid);
+      renderAll();
+    };
+
+    // 幣別與精度
+    document.getElementById('baseCurrencySelect').addEventListener('change', e => {
+      getActiveGroup().baseCurrency = e.target.value;
+      renderAll();
+    });
+    document.getElementById('decimalsSelect').addEventListener('change', e => {
+      getActiveGroup().decimals = Number(e.target.value);
+      renderAll();
+    });
+    window.updateRate = function (cur, val) {
+      const num = Number(val);
+      if (num > 0) {
+        getActiveGroup().ratesToTWD[cur] = num;
+        renderAll();
+      }
+    };
+
+    // 消費表單
+    document.getElementById('expDate').value = todayStr();
+    document.getElementById('splitMode').addEventListener('change', () => renderFormMemberControls(getActiveGroup()));
+
+    document.getElementById('expenseForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const g = getActiveGroup();
+      const title = document.getElementById('expTitle').value.trim();
+      const date = document.getElementById('expDate').value || todayStr();
+      const category = document.getElementById('expCategory').value.trim() || '其他';
+      const currency = document.getElementById('expCurrency').value;
+      const amount = Number(document.getElementById('expAmount').value);
+      if (!title || !(amount > 0)) return;
+
+      const checkedPayers = Array.from(document.querySelectorAll('.payer-cb:checked')).map(i => i.value);
+      if (!checkedPayers.length) return showToast('請至少勾選一位墊付人');
+      const payerAmtMap = Object.fromEntries(Array.from(document.querySelectorAll('.payer-amt')).map(i => [i.dataset.mid, i.value]));
+      const payers = checkedPayers.map(mid => ({ memberId: mid, amount: payerAmtMap[mid] ?? '' }));
+
+      const splitMode = document.getElementById('splitMode').value;
+      const splitMemberIds = Array.from(document.querySelectorAll('.split-cb:checked')).map(i => i.value);
+      const exactSplits = {};
+      document.querySelectorAll('.exact-input').forEach(i => { exactSplits[i.dataset.mid] = Number(i.value) || 0; });
+
+      const payload = { id: editingExpenseId || uid(), title, date, category, currency, amount, payers, splitMode, splitMemberIds, exactSplits };
+      if (editingExpenseId) {
+        g.expenses = g.expenses.map(x => x.id === editingExpenseId ? payload : x);
+        editingExpenseId = null;
+        showToast('已更新消費明細');
+      } else {
+        g.expenses.push(payload);
+        showToast('已新增消費明細');
+      }
+      resetExpenseForm();
+      renderAll();
+    });
+
+    function resetExpenseForm() {
+      editingExpenseId = null;
+      document.getElementById('expenseFormTitle').textContent = '3. 新增消費明細';
+      document.getElementById('btnCancelEdit').style.display = 'none';
+      document.getElementById('expTitle').value = '';
+      document.getElementById('expDate').value = todayStr();
+      document.getElementById('expCategory').value = '餐飲';
+      document.getElementById('expAmount').value = '';
+      document.getElementById('splitMode').value = 'equal_all';
+      renderFormMemberControls(getActiveGroup());
+    }
+    document.getElementById('btnCancelEdit').addEventListener('click', resetExpenseForm);
+
+    window.startEditExpense = function (id) {
+      const g = getActiveGroup();
+      const exp = g.expenses.find(x => x.id === id);
+      if (!exp) return;
+      editingExpenseId = id;
+      document.getElementById('expenseFormTitle').textContent = '3. 編輯消費明細';
+      document.getElementById('btnCancelEdit').style.display = 'inline-block';
+      document.getElementById('expTitle').value = exp.title;
+      document.getElementById('expDate').value = exp.date || todayStr();
+      document.getElementById('expCategory').value = exp.category || '其他';
+      document.getElementById('expCurrency').value = exp.currency;
+      document.getElementById('expAmount').value = exp.amount;
+      document.getElementById('splitMode').value = exp.splitMode;
+      renderFormMemberControls(g);
+
+      const payerIds = exp.payers.map(p => p.memberId);
+      document.querySelectorAll('.payer-cb').forEach(cb => { cb.checked = payerIds.includes(cb.value); });
+      renderPayerCustomInputs();
+      exp.payers.forEach(p => {
+        const el = document.querySelector(`.payer-amt[data-mid="${p.memberId}"]`);
+        if (el && p.amount !== '') el.value = p.amount;
+      });
+      if (exp.splitMode === 'equal_selected') {
+        document.querySelectorAll('.split-cb').forEach(cb => { cb.checked = (exp.splitMemberIds || []).includes(cb.value); });
+      } else if (exp.splitMode === 'exact') {
+        document.querySelectorAll('.exact-input').forEach(inp => { inp.value = exp.exactSplits?.[inp.dataset.mid] ?? ''; });
+      }
+      window.scrollTo({ top: document.getElementById('expenseForm').offsetTop - 24, behavior: 'smooth' });
+    };
+
+    window.deleteExpense = function (id) {
+      const g = getActiveGroup();
+      g.expenses = g.expenses.filter(x => x.id !== id);
+      if (editingExpenseId === id) resetExpenseForm();
+      renderAll();
+      showToast('已刪除明細');
+    };
+
+    // 已結清標記
+    window.markSettled = function (fromId, toId, amount) {
+      const g = getActiveGroup();
+      g.settledTransfers.push({ id: uid(), fromId, toId, amount: Number(amount) });
+      renderAll();
+      showToast('已標記結清並扣除淨額');
+    };
+    window.unmarkSettled = function (id) {
+      const g = getActiveGroup();
+      g.settledTransfers = g.settledTransfers.filter(s => s.id !== id);
+      renderAll();
+    };
+
+    // 篩選器
+    ['filterKeyword', 'filterCategory', 'filterMember', 'filterDateFrom', 'filterDateTo'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => renderExpenseTable(getActiveGroup()));
+      document.getElementById(id).addEventListener('change', () => renderExpenseTable(getActiveGroup()));
+    });
+    document.getElementById('btnResetFilters').addEventListener('click', () => {
+      ['filterKeyword', 'filterCategory', 'filterMember', 'filterDateFrom', 'filterDateTo'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      renderExpenseTable(getActiveGroup());
+    });
+
+    // 複製與文字還原
+    document.getElementById('btnCopyLine').addEventListener('click', async () => {
+      const txt = document.getElementById('lineOutput').value;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('已複製 LINE 結算文字');
+      } catch {
+        showToast('請手動選取文字複製');
+      }
+    });
+
+    document.getElementById('btnRestoreFromText').addEventListener('click', () => {
+      const txt = document.getElementById('lineOutput').value;
+      const g = getActiveGroup();
+      const lines = txt.split('\n').map(l => l.trim()).filter(l => l.startsWith('- ') && l.includes('→'));
+      let added = 0;
+      for (const line of lines) {
+        const m = line.match(/^-\s*(.+?)\s*→\s*(.+?)[：:]\s*[A-Z]{3}\s*([\d,.]+)/);
+        if (!m) continue;
+        const fromName = m[1].trim();
+        const toName = m[2].trim();
+        const amount = Number(m[3].replace(/,/g, ''));
+        const fromM = g.members.find(x => x.name === fromName);
+        const toM = g.members.find(x => x.name === toName);
+        if (fromM && toM && amount > 0) {
+          g.expenses.push({
+            id: uid(),
+            title: `文字還原轉帳(${fromName}→${toName})`,
+            date: todayStr(),
+            category: '其他',
+            currency: g.baseCurrency,
+            amount,
+            payers: [{ memberId: fromM.id, amount: '' }],
+            splitMode: 'exact',
+            splitMemberIds: [toM.id],
+            exactSplits: { [toM.id]: amount }
+          });
+          added++;
+        }
+      }
+      renderAll();
+      showToast(added ? `已還原 ${added} 筆轉帳為明細` : '未偵測到可還原的轉帳行');
+    });
+
+    // JSON 匯出/匯入
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `splitease-${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    document.getElementById('inputImportJson').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        state = migrateState(parsed);
+        editingExpenseId = null;
+        renderAll();
+        showToast('已匯入 JSON 資料');
+      } catch {
+        showToast('JSON 格式無效');
+      }
+      e.target.value = '';
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
