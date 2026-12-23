@@ -29,9 +29,9 @@
       line-height: 1.5;
     }
     .container {
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 20px 16px 64px;
+      padding: 20px 16px 72px;
     }
     header {
       display: flex;
@@ -43,6 +43,7 @@
     }
     h1 { margin: 0; font-size: 1.5rem; }
     h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    h3 { margin: 0 0 8px; font-size: 0.98rem; color: var(--muted); }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -54,6 +55,45 @@
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
     .grid-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
+    .trip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 12px; }
+    .trip-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .trip-card:hover { border-color: #93c5fd; background: #f8fbff; }
+    .trip-card.active {
+      border-color: var(--primary);
+      background: #eff6ff;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+    .trip-card.archived { opacity: 0.82; background: #f8fafc; }
+    .trip-title { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .trip-meta { font-size: 0.84rem; color: var(--muted); }
+    .trip-total { font-weight: 700; font-size: 1rem; color: var(--primary); font-variant-numeric: tabular-nums; }
+    .badge-active {
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .badge-archived {
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
     input, select, textarea, button {
       font: inherit;
@@ -80,7 +120,7 @@
     button.secondary:hover { background: #f1f5f9; }
     button.danger { background: #fff; color: var(--danger); border-color: #fecaca; }
     button.danger:hover { background: #fef2f2; }
-    button.small { padding: 5px 9px; font-size: 0.85rem; }
+    button.small { padding: 5px 9px; font-size: 0.84rem; }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -147,6 +187,25 @@
     }
     .check-grid { display: flex; flex-wrap: wrap; gap: 10px; }
     .check-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--text); cursor: pointer; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 120;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+    }
     .toast {
       position: fixed;
       right: 18px;
@@ -160,7 +219,7 @@
       transform: translateY(8px);
       transition: all 0.2s ease;
       pointer-events: none;
-      z-index: 50;
+      z-index: 200;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
     @media (max-width: 640px) {
@@ -173,33 +232,48 @@
     <header>
       <div>
         <h1>多人分帳工具</h1>
-        <div class="muted">純前端單檔版 · localStorage 自動儲存 · 含分類篩選與最大餘數尾差分配</div>
+        <div class="muted" id="storageStatusText">雙層本機儲存初始化中…</div>
       </div>
       <div class="row">
-        <button class="secondary small" id="btnExportJson">匯出 JSON</button>
+        <button type="button" id="btnOpenNewTripModal">＋ 新增下一筆旅遊分帳</button>
+        <button type="button" class="secondary small" id="btnExportJson">匯出 JSON</button>
         <label class="secondary small" style="margin:0;cursor:pointer;font-weight:600;">
-          匯入 JSON
+          匯入 JSON / 還原
           <input type="file" id="inputImportJson" accept="application/json" style="display:none;" />
         </label>
       </div>
     </header>
 
+    <!-- 0. 我的旅遊／分帳本清單 -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h2 style="margin:0;">我的旅遊／分帳本清單</h2>
+        <div class="muted">點擊卡片即可切換檢視；封存不會刪除資料</div>
+      </div>
+
+      <h3>進行中</h3>
+      <div class="trip-grid" id="activeTripsGrid" style="margin-bottom:14px;"></div>
+
+      <h3>已封存歷史區</h3>
+      <div class="trip-grid" id="archivedTripsGrid"></div>
+    </section>
+
     <!-- 1. 群組與成員管理 -->
     <section class="card">
-      <h2>1. 群組與成員管理</h2>
+      <h2>1. 目前旅遊名稱與成員管理</h2>
       <div class="row" style="margin-bottom:12px;">
         <div>
-          <label for="groupSelect">目前群組</label>
+          <label for="groupSelect">快速切換分帳本</label>
           <select id="groupSelect"></select>
         </div>
         <div>
-          <label for="groupNameInput">群組名稱</label>
+          <label for="groupNameInput">分帳本名稱（僅改名，不會覆蓋其他旅遊）</label>
           <input id="groupNameInput" type="text" placeholder="例如：東京五日遊" />
         </div>
         <div class="row" style="align-self:flex-end;">
-          <button class="secondary small" id="btnRenameGroup">改名</button>
-          <button class="small" id="btnCreateGroup">新增群組</button>
-          <button class="danger small" id="btnDeleteGroup">刪除群組</button>
+          <button type="button" class="secondary small" id="btnRenameGroup">改名</button>
+          <button type="button" class="secondary small" id="btnToggleArchiveCurrent">封存目前旅遊</button>
+          <button type="button" class="danger small" id="btnDeleteGroup">刪除分帳本</button>
         </div>
       </div>
 
@@ -208,7 +282,7 @@
           <label for="memberNameInput">新增成員</label>
           <input id="memberNameInput" type="text" placeholder="輸入成員姓名" />
         </div>
-        <button class="small" style="align-self:flex-end;" id="btnAddMember">加入成員</button>
+        <button type="button" class="small" style="align-self:flex-end;" id="btnAddMember">加入成員</button>
       </div>
       <div class="row" id="memberChips"></div>
     </section>
@@ -290,6 +364,7 @@
 
         <div class="row" style="margin-top:12px;">
           <button type="submit" id="btnSaveExpense">儲存明細</button>
+          <button type="button" class="secondary" id="btnSaveAndNext">儲存並新增下一筆</button>
           <button type="button" class="secondary" id="btnCancelEdit" style="display:none;">取消編輯</button>
         </div>
       </form>
@@ -358,18 +433,45 @@
       <div class="card">
         <h2>6. LINE 結算文字與文字還原</h2>
         <div class="row" style="margin-bottom:8px;">
-          <button class="small" id="btnCopyLine">一鍵複製 LINE 文字</button>
-          <button class="secondary small" id="btnRestoreFromText">從文字還原明細</button>
+          <button type="button" class="small" id="btnCopyLine">一鍵複製 LINE 文字</button>
+          <button type="button" class="secondary small" id="btnRestoreFromText">從文字還原明細</button>
         </div>
         <textarea id="lineOutput" rows="13" style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.84rem;"></textarea>
       </div>
     </section>
   </div>
 
+  <!-- 新增下一筆旅遊分帳 Modal -->
+  <div class="modal-backdrop" id="newTripModal" aria-hidden="true">
+    <div class="modal-card">
+      <h2 style="margin:0 0 12px;">新增下一筆旅遊分帳</h2>
+      <div style="margin-bottom:10px;">
+        <label for="modalTripName">旅遊／分帳本名稱</label>
+        <input id="modalTripName" type="text" placeholder="例如：關西賞櫻六日遊" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="modalTripCurrency">基準幣別</label>
+        <select id="modalTripCurrency"></select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label for="modalTripMembers">成員名單（以逗號或換行分隔）</label>
+        <textarea id="modalTripMembers" rows="3" placeholder="例如：Alice, Bob, Charlie"></textarea>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button type="button" class="secondary" id="btnCancelNewTrip">取消</button>
+        <button type="button" id="btnConfirmNewTrip">建立並開始記帳</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
     const STORAGE_KEY = 'splitease_v2_data';
+    const IDB_NAME = 'SplitEaseDB';
+    const IDB_STORE = 'snapshots';
+    const IDB_RECORD_KEY = 'main_state';
+
     const CURRENCIES = ['TWD', 'HKD', 'JPY', 'KRW', 'USD', 'EUR'];
     const DEFAULT_RATES_TO_TWD = { TWD: 1, HKD: 4.1, JPY: 0.21, KRW: 0.023, USD: 32.5, EUR: 35.2 };
 
@@ -384,34 +486,41 @@
       showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
-    function createDefaultGroup(name = '預設群組') {
+    function createDefaultGroup(name = '預設群組', baseCurrency = 'TWD', memberNames = ['Alice', 'Bob', 'Charlie']) {
+      const cleanMembers = (Array.isArray(memberNames) && memberNames.length ? memberNames : ['成員1'])
+        .map(n => String(n).trim())
+        .filter(Boolean)
+        .map(n => ({ id: uid(), name: n }));
+
       return {
         id: uid(),
         name,
-        members: [
-          { id: uid(), name: 'Alice' },
-          { id: uid(), name: 'Bob' },
-          { id: uid(), name: 'Charlie' }
-        ],
-        baseCurrency: 'TWD',
-        decimals: 0,
+        archived: false,
+        updatedAt: Date.now(),
+        members: cleanMembers.length ? cleanMembers : [{ id: uid(), name: '成員1' }],
+        baseCurrency: CURRENCIES.includes(baseCurrency) ? baseCurrency : 'TWD',
+        decimals: (baseCurrency === 'USD' || baseCurrency === 'EUR' || baseCurrency === 'HKD') ? 2 : 0,
         ratesToTWD: { ...DEFAULT_RATES_TO_TWD },
         expenses: [],
-        settledTransfers: [] // { id, fromId, toId, amount }
+        settledTransfers: []
       };
     }
 
     function migrateState(raw) {
       if (!raw || !Array.isArray(raw.groups) || raw.groups.length === 0) {
         const g = createDefaultGroup();
-        return { activeGroupId: g.id, groups: [g] };
+        return { activeGroupId: g.id, updatedAt: Date.now(), groups: [g] };
       }
       const groups = raw.groups.map(g => ({
         id: g.id || uid(),
         name: g.name || '未命名群組',
+        archived: Boolean(g.archived),
+        updatedAt: Number(g.updatedAt) || Number(raw.updatedAt) || Date.now(),
         members: Array.isArray(g.members) && g.members.length ? g.members : [{ id: uid(), name: '成員1' }],
         baseCurrency: CURRENCIES.includes(g.baseCurrency) ? g.baseCurrency : 'TWD',
-        decimals: [0, 1, 2].includes(Number(g.decimals)) ? Number(g.decimals) : (g.baseCurrency === 'TWD' || g.baseCurrency === 'JPY' || g.baseCurrency === 'KRW' ? 0 : 2),
+        decimals: [0, 1, 2].includes(Number(g.decimals))
+          ? Number(g.decimals)
+          : (g.baseCurrency === 'TWD' || g.baseCurrency === 'JPY' || g.baseCurrency === 'KRW' ? 0 : 2),
         ratesToTWD: { ...DEFAULT_RATES_TO_TWD, ...(g.ratesToTWD || {}) },
         expenses: (g.expenses || []).map(e => ({
           id: e.id || uid(),
@@ -428,23 +537,81 @@
         settledTransfers: Array.isArray(g.settledTransfers) ? g.settledTransfers : []
       }));
       const activeGroupId = groups.some(g => g.id === raw.activeGroupId) ? raw.activeGroupId : groups[0].id;
-      return { activeGroupId, groups };
+      return {
+        activeGroupId,
+        updatedAt: Number(raw.updatedAt) || Date.now(),
+        groups
+      };
     }
 
-    let state = (() => {
+    // --- 雙層本機儲存：localStorage + IndexedDB ---
+    function openIdb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('no indexedDB'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function readIdbSnapshot() {
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        return migrateState(saved);
+        const db = await openIdb();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+          req.onsuccess = () => resolve(req.result ? req.result.payload : null);
+          req.onerror = () => reject(req.error);
+        });
       } catch {
-        const g = createDefaultGroup();
-        return { activeGroupId: g.id, groups: [g] };
+        return null;
       }
+    }
+
+    async function writeIdbSnapshot(payload) {
+      try {
+        const db = await openIdb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put({ key: IDB_RECORD_KEY, payload, savedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {}
+    }
+
+    function readLocalSnapshot() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        return raw ? migrateState(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    let state = readLocalSnapshot() || (() => {
+      const g = createDefaultGroup();
+      return { activeGroupId: g.id, updatedAt: Date.now(), groups: [g] };
     })();
 
     let editingExpenseId = null;
+    let keepDateAndCurrencyNext = false;
+    let storageLabel = 'localStorage';
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      state.updatedAt = Date.now();
+      const g = getActiveGroup();
+      if (g) g.updatedAt = state.updatedAt;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+      writeIdbSnapshot(state);
     }
 
     function getActiveGroup() {
@@ -455,24 +622,21 @@
       return group.members.find(m => m.id === id)?.name || '已移除成員';
     }
 
-    // 匯率轉換為基準幣別（未取整）
     function convertToBaseRaw(group, amount, currency) {
       const rateFrom = Number(group.ratesToTWD[currency]) || 1;
       const rateBase = Number(group.ratesToTWD[group.baseCurrency]) || 1;
       return (Number(amount) * rateFrom) / rateBase;
     }
 
-    // 最大餘數法（Largest Remainder Method）分配整數/指定小數位數
     function allocateByWeights(total, weightsMap, decimals) {
       const factor = Math.pow(10, decimals);
       const ids = Object.keys(weightsMap);
-      if (ids.length === 0) return {};
+      if (ids.length === 0) return { allocations: {}, remainderUnitsAdjusted: 0 };
       const sumW = ids.reduce((s, id) => s + Math.max(0, Number(weightsMap[id]) || 0), 0);
       const targetUnits = Math.round(total * factor);
 
       if (sumW <= 0) {
-        const equalW = 1;
-        return allocateByWeights(total, Object.fromEntries(ids.map(id => [id, equalW])), decimals);
+        return allocateByWeights(total, Object.fromEntries(ids.map(id => [id, 1])), decimals);
       }
 
       const items = ids.map(id => {
@@ -481,7 +645,7 @@
         return { id, floorUnits, rem: exactUnits - floorUnits };
       });
 
-      let diffUnits = targetUnits - items.reduce((s, it) => s + it.floorUnits, 0);
+      const diffUnits = targetUnits - items.reduce((s, it) => s + it.floorUnits, 0);
       items.sort((a, b) => b.rem - a.rem);
       for (let i = 0; i < diffUnits; i++) {
         items[i % items.length].floorUnits += 1;
@@ -500,13 +664,11 @@
       return `${group.baseCurrency} ${num.toLocaleString('zh-Hant', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
     }
 
-    // 計算單筆消費在基準幣別下的墊付與分攤（含尾差資訊）
     function computeExpenseBreakdown(group, exp) {
       const baseTotal = convertToBaseRaw(group, exp.amount, exp.currency);
       const d = group.decimals;
 
-      // 墊付分配
-      let payerWeights = {};
+      const payerWeights = {};
       const hasCustomPayerAmounts = exp.payers.some(p => p.amount !== '' && p.amount !== null && p.amount !== undefined);
       if (hasCustomPayerAmounts) {
         exp.payers.forEach(p => { payerWeights[p.memberId] = Number(p.amount) || 0; });
@@ -516,11 +678,9 @@
       }
       const paidRes = allocateByWeights(baseTotal, payerWeights, d);
 
-      // 分攤分配
-      let shareWeights = {};
+      const shareWeights = {};
       if (exp.splitMode === 'exact') {
-        const ids = group.members.map(m => m.id);
-        ids.forEach(id => { shareWeights[id] = Number(exp.exactSplits?.[id]) || 0; });
+        group.members.forEach(m => { shareWeights[m.id] = Number(exp.exactSplits?.[m.id]) || 0; });
       } else if (exp.splitMode === 'equal_selected') {
         const ids = (exp.splitMemberIds && exp.splitMemberIds.length) ? exp.splitMemberIds : group.members.map(m => m.id);
         ids.forEach(id => { shareWeights[id] = 1; });
@@ -538,6 +698,10 @@
       };
     }
 
+    function computeGroupTotalBase(group) {
+      return group.expenses.reduce((sum, e) => sum + convertToBaseRaw(group, e.amount, e.currency), 0);
+    }
+
     function computeSettlement(group) {
       const d = group.decimals;
       const factor = Math.pow(10, d);
@@ -553,14 +717,12 @@
         });
       }
 
-      // 扣除已結清標記（同步扣掉淨額）
       for (const s of group.settledTransfers) {
         const amt = Number(s.amount) || 0;
         if (net[s.fromId] !== undefined) net[s.fromId] += amt;
         if (net[s.toId] !== undefined) net[s.toId] -= amt;
       }
 
-      // 轉為單位整數進行 Min-Cash-Flow
       const debtors = [];
       const creditors = [];
       for (const m of group.members) {
@@ -589,16 +751,55 @@
       return { net, transfers, totalRemEvents };
     }
 
+    function renderTripsList(activeGroup) {
+      const renderCard = g => {
+        const isCurrent = g.id === activeGroup.id;
+        const totalBase = computeGroupTotalBase(g);
+        return `
+          <div class="trip-card ${isCurrent ? 'active' : ''} ${g.archived ? 'archived' : ''}" onclick="switchGroup('${g.id}')">
+            <div>
+              <div class="trip-title">
+                <span>${escapeHtml(g.name)}</span>
+                <span class="${g.archived ? 'badge-archived' : 'badge-active'}">${g.archived ? '已封存' : '進行中'}</span>
+              </div>
+              <div class="trip-meta">${g.members.length} 人 · ${g.expenses.length} 筆花費 · 基準 ${g.baseCurrency}</div>
+            </div>
+            <div class="row" style="justify-content:space-between;align-items:center;">
+              <span class="trip-total">${formatMoney(g, totalBase)}</span>
+              <button type="button" class="secondary small" onclick="event.stopPropagation(); toggleArchiveGroup('${g.id}')">
+                ${g.archived ? '還原' : '結束封存'}
+              </button>
+            </div>
+          </div>
+        `;
+      };
+
+      const activeList = state.groups.filter(g => !g.archived);
+      const archivedList = state.groups.filter(g => g.archived);
+
+      document.getElementById('activeTripsGrid').innerHTML = activeList.length
+        ? activeList.map(renderCard).join('')
+        : '<div class="muted">目前沒有進行中的旅遊分帳本，可點上方「＋ 新增下一筆旅遊分帳」或從歷史區還原。</div>';
+
+      document.getElementById('archivedTripsGrid').innerHTML = archivedList.length
+        ? archivedList.map(renderCard).join('')
+        : '<div class="muted">尚無已封存的旅遊分帳本。</div>';
+    }
+
     function renderAll() {
       const group = getActiveGroup();
       saveState();
 
-      // 群組選單
-      const groupSelect = document.getElementById('groupSelect');
-      groupSelect.innerHTML = state.groups.map(g => `<option value="${g.id}" ${g.id === group.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('');
-      document.getElementById('groupNameInput').value = group.name;
+      document.getElementById('storageStatusText').textContent =
+        `雙層本機儲存已啟用（${storageLabel} · ${new Date(state.updatedAt).toLocaleTimeString('zh-TW', { hour12: false })}）`;
 
-      // 成員 chips
+      renderTripsList(group);
+
+      const groupSelect = document.getElementById('groupSelect');
+      groupSelect.innerHTML = state.groups.map(g => `<option value="${g.id}" ${g.id === group.id ? 'selected' : ''}>${escapeHtml(g.name)}${g.archived ? '（已封存）' : ''}</option>`).join('');
+      document.getElementById('groupNameInput').value = group.name;
+      document.getElementById('btnToggleArchiveCurrent').textContent = group.archived ? '還原目前旅遊' : '封存目前旅遊';
+
       document.getElementById('memberChips').innerHTML = group.members.map(m => `
         <span class="chip">
           ${escapeHtml(m.name)}
@@ -607,7 +808,6 @@
         </span>
       `).join('');
 
-      // 幣別與精度
       const baseSel = document.getElementById('baseCurrencySelect');
       baseSel.innerHTML = CURRENCIES.map(c => `<option value="${c}" ${c === group.baseCurrency ? 'selected' : ''}>${c}</option>`).join('');
       document.getElementById('decimalsSelect').value = String(group.decimals);
@@ -763,7 +963,6 @@
     function renderSettlementAndLine(group) {
       const { net, transfers, totalRemEvents } = computeSettlement(group);
 
-      // 淨額表
       document.getElementById('balanceTableWrap').innerHTML = `
         <table>
           <thead><tr><th>成員</th><th class="num">目前淨額（已扣已結清）</th></tr></thead>
@@ -777,10 +976,8 @@
         </table>
       `;
 
-      // 待轉帳與已結清
-      const settledIds = new Set(group.settledTransfers.map(s => s.id));
       const pendingHtml = transfers.length
-        ? transfers.map((t, idx) => `
+        ? transfers.map(t => `
           <div class="settled-item">
             <div><strong>${escapeHtml(getMemberName(group, t.fromId))}</strong> → <strong>${escapeHtml(getMemberName(group, t.toId))}</strong>：${formatMoney(group, t.amount)}</div>
             <button type="button" class="small" onclick="markSettled('${t.fromId}', '${t.toId}', ${t.amount})">標記已結清</button>
@@ -803,7 +1000,6 @@
         `<strong>尾差分配說明：</strong>共 ${group.expenses.length} 筆消費中有 ${totalRemEvents} 筆觸發最大餘數尾差調整。` +
         `若成員對整數尾差有疑慮，可切換為 1 或 2 位小數重新檢視。`;
 
-      // LINE 結算文字
       const lines = [
         `【${group.name} 分帳結算】`,
         `基準幣別：${group.baseCurrency}（精度 ${group.decimals} 位小數）`,
@@ -827,34 +1023,78 @@
       return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    // 群組與成員操作
-    document.getElementById('groupSelect').addEventListener('change', e => {
-      state.activeGroupId = e.target.value;
+    // 旅遊分帳本切換 / 封存 / 新增 Modal
+    window.switchGroup = function (groupId) {
+      if (!state.groups.some(g => g.id === groupId)) return;
+      state.activeGroupId = groupId;
       editingExpenseId = null;
+      keepDateAndCurrencyNext = false;
       renderAll();
-    });
-    document.getElementById('btnCreateGroup').addEventListener('click', () => {
-      const name = document.getElementById('groupNameInput').value.trim() || `新群組 ${state.groups.length + 1}`;
-      const g = createDefaultGroup(name);
-      state.groups.push(g);
-      state.activeGroupId = g.id;
+      showToast(`已切換至「${getActiveGroup().name}」`);
+    };
+
+    window.toggleArchiveGroup = function (groupId) {
+      const g = state.groups.find(x => x.id === groupId);
+      if (!g) return;
+      g.archived = !g.archived;
+      g.updatedAt = Date.now();
       renderAll();
-      showToast('已建立群組');
+      showToast(g.archived ? `已封存「${g.name}」` : `已還原「${g.name}」`);
+    };
+
+    const modal = document.getElementById('newTripModal');
+    const modalCur = document.getElementById('modalTripCurrency');
+    modalCur.innerHTML = CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+    document.getElementById('btnOpenNewTripModal').addEventListener('click', () => {
+      const curGroup = getActiveGroup();
+      document.getElementById('modalTripName').value = '';
+      modalCur.value = curGroup?.baseCurrency || 'TWD';
+      document.getElementById('modalTripMembers').value = (curGroup?.members || []).map(m => m.name).join(', ');
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden', 'false');
+      document.getElementById('modalTripName').focus();
     });
+
+    function closeNewTripModal() {
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    document.getElementById('btnCancelNewTrip').addEventListener('click', closeNewTripModal);
+    modal.addEventListener('click', e => { if (e.target === modal) closeNewTripModal(); });
+
+    document.getElementById('btnConfirmNewTrip').addEventListener('click', () => {
+      const name = document.getElementById('modalTripName').value.trim() || `旅遊分帳 ${state.groups.length + 1}`;
+      const currency = modalCur.value;
+      const memberNames = document.getElementById('modalTripMembers').value.split(/[,\n、，]+/).map(s => s.trim()).filter(Boolean);
+      const newGroup = createDefaultGroup(name, currency, memberNames);
+      state.groups.unshift(newGroup);
+      state.activeGroupId = newGroup.id;
+      editingExpenseId = null;
+      keepDateAndCurrencyNext = false;
+      closeNewTripModal();
+      renderAll();
+      showToast(`已建立並切換到「${newGroup.name}」`);
+    });
+
+    // 群組與成員操作
+    document.getElementById('groupSelect').addEventListener('change', e => switchGroup(e.target.value));
+    document.getElementById('btnToggleArchiveCurrent').addEventListener('click', () => toggleArchiveGroup(getActiveGroup().id));
     document.getElementById('btnRenameGroup').addEventListener('click', () => {
       const g = getActiveGroup();
       const name = document.getElementById('groupNameInput').value.trim();
       if (!name) return;
       g.name = name;
       renderAll();
-      showToast('已更新群組名稱');
+      showToast('已更新分帳本名稱');
     });
     document.getElementById('btnDeleteGroup').addEventListener('click', () => {
-      if (state.groups.length <= 1) return showToast('至少需保留一個群組');
-      state.groups = state.groups.filter(g => g.id !== state.activeGroupId);
+      if (state.groups.length <= 1) return showToast('至少需保留一個分帳本');
+      const target = getActiveGroup();
+      state.groups = state.groups.filter(g => g.id !== target.id);
       state.activeGroupId = state.groups[0].id;
       renderAll();
-      showToast('已刪除群組');
+      showToast(`已刪除「${target.name}」`);
     });
     document.getElementById('btnAddMember').addEventListener('click', () => {
       const input = document.getElementById('memberNameInput');
@@ -895,9 +1135,14 @@
       }
     };
 
-    // 消費表單
+    // 消費表單（含「儲存並新增下一筆」）
     document.getElementById('expDate').value = todayStr();
     document.getElementById('splitMode').addEventListener('change', () => renderFormMemberControls(getActiveGroup()));
+
+    document.getElementById('btnSaveAndNext').addEventListener('click', () => {
+      keepDateAndCurrencyNext = true;
+      document.getElementById('expenseForm').requestSubmit();
+    });
 
     document.getElementById('expenseForm').addEventListener('submit', e => {
       e.preventDefault();
@@ -920,36 +1165,49 @@
       document.querySelectorAll('.exact-input').forEach(i => { exactSplits[i.dataset.mid] = Number(i.value) || 0; });
 
       const payload = { id: editingExpenseId || uid(), title, date, category, currency, amount, payers, splitMode, splitMemberIds, exactSplits };
+      const wasEditing = Boolean(editingExpenseId);
+
       if (editingExpenseId) {
         g.expenses = g.expenses.map(x => x.id === editingExpenseId ? payload : x);
         editingExpenseId = null;
-        showToast('已更新消費明細');
       } else {
         g.expenses.push(payload);
-        showToast('已新增消費明細');
       }
-      resetExpenseForm();
+
+      const shouldKeep = keepDateAndCurrencyNext;
+      keepDateAndCurrencyNext = false;
+
+      resetExpenseForm(shouldKeep ? { date, currency } : null);
       renderAll();
+
+      if (shouldKeep) {
+        document.getElementById('expTitle').focus();
+        showToast('已儲存，已保留日期與幣別可繼續記下一筆');
+      } else {
+        showToast(wasEditing ? '已更新消費明細' : '已新增消費明細');
+      }
     });
 
-    function resetExpenseForm() {
+    function resetExpenseForm(keepOpts = null) {
       editingExpenseId = null;
       document.getElementById('expenseFormTitle').textContent = '3. 新增消費明細';
       document.getElementById('btnCancelEdit').style.display = 'none';
       document.getElementById('expTitle').value = '';
-      document.getElementById('expDate').value = todayStr();
+      document.getElementById('expDate').value = keepOpts?.date || todayStr();
+      if (keepOpts?.currency) document.getElementById('expCurrency').value = keepOpts.currency;
       document.getElementById('expCategory').value = '餐飲';
       document.getElementById('expAmount').value = '';
       document.getElementById('splitMode').value = 'equal_all';
       renderFormMemberControls(getActiveGroup());
     }
-    document.getElementById('btnCancelEdit').addEventListener('click', resetExpenseForm);
+    document.getElementById('btnCancelEdit').addEventListener('click', () => resetExpenseForm(null));
 
     window.startEditExpense = function (id) {
       const g = getActiveGroup();
       const exp = g.expenses.find(x => x.id === id);
       if (!exp) return;
       editingExpenseId = id;
+      keepDateAndCurrencyNext = false;
       document.getElementById('expenseFormTitle').textContent = '3. 編輯消費明細';
       document.getElementById('btnCancelEdit').style.display = 'inline-block';
       document.getElementById('expTitle').value = exp.title;
@@ -978,7 +1236,7 @@
     window.deleteExpense = function (id) {
       const g = getActiveGroup();
       g.expenses = g.expenses.filter(x => x.id !== id);
-      if (editingExpenseId === id) resetExpenseForm();
+      if (editingExpenseId === id) resetExpenseForm(null);
       renderAll();
       showToast('已刪除明細');
     };
@@ -1068,15 +1326,36 @@
         const parsed = JSON.parse(await file.text());
         state = migrateState(parsed);
         editingExpenseId = null;
+        keepDateAndCurrencyNext = false;
+        storageLabel = 'JSON 匯入已同步';
         renderAll();
-        showToast('已匯入 JSON 資料');
+        showToast('已匯入 JSON 資料並同步雙層儲存');
       } catch {
         showToast('JSON 格式無效');
       }
       e.target.value = '';
     });
 
-    renderAll();
+    // 啟動時比對 localStorage 與 IndexedDB，自動採用較新的一份
+    (async function boot() {
+      const localSnap = readLocalSnapshot();
+      const idbRaw = await readIdbSnapshot();
+      const idbSnap = idbRaw ? migrateState(idbRaw) : null;
+
+      if (idbSnap && (!localSnap || (idbSnap.updatedAt || 0) > (localSnap.updatedAt || 0))) {
+        state = idbSnap;
+        storageLabel = 'IndexedDB 較新已自動還原';
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      } else if (localSnap) {
+        state = localSnap;
+        storageLabel = 'localStorage + IndexedDB';
+        await writeIdbSnapshot(state);
+      } else {
+        storageLabel = 'localStorage + IndexedDB';
+        await writeIdbSnapshot(state);
+      }
+      renderAll();
+    })();
   </script>
 </body>
 </html>
